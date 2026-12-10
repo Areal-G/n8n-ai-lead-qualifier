@@ -1,0 +1,543 @@
+{
+  "id": "LeadRetry00000001",
+  "name": "Leads 3/4: retry stuck leads",
+  "nodes": [
+    {
+      "id": "12ad9b6e-07ab-4fab-8a85-f08e7ea5ebad",
+      "name": "Triggers",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -230
+      ],
+      "parameters": {
+        "content": "## Triggers\nSchedule, or on demand",
+        "width": 440,
+        "height": 490,
+        "color": 7
+      }
+    },
+    {
+      "id": "dde2e4f6-a60a-4838-8424-69e0409d2f5b",
+      "name": "1 · Give up after N attempts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        -290
+      ],
+      "parameters": {
+        "content": "## 1 · Give up after N attempts\nMarked dead and listed in Slack",
+        "width": 820,
+        "height": 450,
+        "color": 3
+      }
+    },
+    {
+      "id": "92f3ba6d-ab3d-4bee-85ce-96c90ae24a7a",
+      "name": "2 · Re-run expired leases",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -230
+      ],
+      "parameters": {
+        "content": "## 2 · Re-run expired leases\nOne at a time; failures do not stop the rest",
+        "width": 820,
+        "height": 430,
+        "color": 5
+      }
+    },
+    {
+      "id": "1562e857-d20e-44da-8400-6bcf9526ae73",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "content": "## Retry stuck leads\nRuns every 10 minutes, or on demand: `POST /webhook/lead-retry` with `{\"olderThanSeconds\": 0}`.\nLeads past the attempt limit are marked **dead** and posted to Slack; the rest are re-run one at a time through *Process lead*.",
+        "width": 640,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "3a5a7993-cddc-415c-833d-7c5f46cde9d1",
+      "name": "Every 10 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bcd82710-77cf-4596-8a52-23a1e399bb64",
+      "name": "Replay request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-retry",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "b02ad84a-16b2-46d7-86d0-762b8555f333",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-webhook-secret",
+          "name": "Lead form secret"
+        }
+      }
+    },
+    {
+      "id": "8edec119-0d2b-41be-8d27-39ccc3bbf689",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2cc44548-aad8-4faa-8e42-3090bdf4a474",
+              "name": "companyName",
+              "type": "string",
+              "value": "={{ $env.COMPANY_NAME || 'Northwind Automation' }}"
+            },
+            {
+              "id": "bd488949-4725-4663-8dea-226f78f544e8",
+              "name": "offer",
+              "type": "string",
+              "value": "={{ $env.COMPANY_OFFER || 'n8n workflows, CRM integrations and AI assistants for small businesses' }}"
+            },
+            {
+              "id": "183c7173-8154-4a22-81e8-58dbb8afed41",
+              "name": "senderName",
+              "type": "string",
+              "value": "={{ $env.SENDER_NAME || 'Sam from Northwind' }}"
+            },
+            {
+              "id": "d9280223-2618-4a8e-843d-dc9308eb63ce",
+              "name": "fromEmail",
+              "type": "string",
+              "value": "={{ $env.FROM_EMAIL || 'hello@northwind.example' }}"
+            },
+            {
+              "id": "8e4350f2-3901-45d9-8bb8-4d69f4eb3c11",
+              "name": "bookingLink",
+              "type": "string",
+              "value": "={{ $env.BOOKING_LINK || 'https://cal.com/northwind/intro' }}"
+            },
+            {
+              "id": "a1bc51b3-61f3-43ca-85f7-0abcd6c0b0e2",
+              "name": "model",
+              "type": "string",
+              "value": "={{ $env.LEAD_AI_MODEL || 'claude-haiku-5-5' }}"
+            },
+            {
+              "id": "3e343063-147d-47a2-85e0-b394b2b0eecd",
+              "name": "minBudget",
+              "type": "number",
+              "value": "={{ Number($env.MIN_BUDGET || 1000) }}"
+            },
+            {
+              "id": "f1d32264-49d8-4e95-829e-e917b1e5e005",
+              "name": "hotScore",
+              "type": "number",
+              "value": "={{ Number($env.HOT_SCORE || 75) }}"
+            },
+            {
+              "id": "dd3822dd-7885-43e2-8ba9-3a487655814d",
+              "name": "warmScore",
+              "type": "number",
+              "value": "={{ Number($env.WARM_SCORE || 45) }}"
+            },
+            {
+              "id": "9dd6e8d1-9bd1-4830-8e40-d31da6615350",
+              "name": "hubspotBaseUrl",
+              "type": "string",
+              "value": "={{ $env.HUBSPOT_BASE_URL || 'https://api.hubapi.com' }}"
+            },
+            {
+              "id": "349d988a-8c74-48e5-8484-97e01e0d5770",
+              "name": "hubspotPortalId",
+              "type": "string",
+              "value": "={{ $env.HUBSPOT_PORTAL_ID || '' }}"
+            },
+            {
+              "id": "b943e6b8-11ac-4598-8145-97d6ab55ae47",
+              "name": "slackWebhookUrl",
+              "type": "string",
+              "value": "={{ $env.SLACK_WEBHOOK_URL || '' }}"
+            },
+            {
+              "id": "ca9e5b3d-88d0-44d3-884f-c24dd7d5a516",
+              "name": "maxAttempts",
+              "type": "number",
+              "value": "={{ Number($env.MAX_ATTEMPTS || 5) }}"
+            },
+            {
+              "id": "ba672889-40aa-49e1-83b4-2962927d07f5",
+              "name": "leaseMinutes",
+              "type": "number",
+              "value": "={{ Number($env.LEASE_MINUTES || 10) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1f6e2dd1-60f6-4359-88c7-3a9a4090aa6f",
+      "name": "Give up on leads",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads SET status = 'dead', updated_at = now()\nWHERE status IN ('received', 'processing', 'synced') AND attempts >= $1\n  AND (claimed_at IS NULL OR claimed_at < now() - make_interval(secs => $2))\nRETURNING id, email, attempts;",
+        "options": {
+          "queryReplacement": "={{ [$json.maxAttempts, $json.body?.olderThanSeconds ?? $json.leaseMinutes * 60] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "cred-postgres",
+          "name": "Leads database"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "eeb53534-dee4-4fa6-801c-63a648a4cffb",
+      "name": "Any dead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7af02178-7963-42a2-868b-d003b7142dcf",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3cdcf2c-504c-45cf-82d8-82274ade6d7a",
+      "name": "Dead-lead message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -160
+      ],
+      "parameters": {
+        "jsCode": "// One Slack message listing every lead we gave up on.\nconst dead = $input.all().map((i) => i.json);\nconst list = dead.map((d) => `#${d.id} ${d.email} (${d.attempts} attempts)`).join('\\n');\nreturn [{ json: { text: `☠️ Gave up on ${dead.length} lead(s) after repeated failures. Please handle them by hand:\\n${list}` } }];"
+      }
+    },
+    {
+      "id": "f819bb35-0043-443f-825a-5fdf07b6be99",
+      "name": "Slack: dead leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        -160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "6417a004-36b0-4c1b-8a3a-07aafaa3a99e",
+      "name": "Find stuck leads",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1340,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id FROM leads\nWHERE attempts < $1\n  AND ((status = 'received' AND received_at < now() - make_interval(secs => $2))\n    OR (status IN ('processing', 'synced') AND claimed_at < now() - make_interval(secs => $2)))\nORDER BY id\nLIMIT 50;",
+        "options": {
+          "queryReplacement": "={{ [$('Config').first().json.maxAttempts, $('Config').first().json.body?.olderThanSeconds ?? $('Config').first().json.leaseMinutes * 60] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "cred-postgres",
+          "name": "Leads database"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "48800e67-d1b3-4bfd-8317-a864e720e5c8",
+      "name": "Has stuck leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e6277006-9d7b-4c25-8f24-f45f1d94dbaa",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dfd66196-c3d0-49f0-8c9b-0d688054bc69",
+      "name": "Re-run Process lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1740,
+        -100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "LeadProcess000001",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "One lead at a time; a failure does not stop the others."
+    },
+    {
+      "id": "05eaa0c1-6c50-420e-8681-c7c954222584",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        40
+      ],
+      "parameters": {
+        "jsCode": "// What this run did (the reply to the replay webhook).\nconst found = $('Find stuck leads').all().filter((i) => i.json.id);\nconst dead = $('Give up on leads').all().filter((i) => i.json.id);\nreturn [{ json: { retried: found.map((i) => Number(i.json.id)), gaveUp: dead.map((i) => Number(i.json.id)) } }];"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Every 10 minutes": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay request": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Give up on leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Give up on leads": {
+      "main": [
+        [
+          {
+            "node": "Any dead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any dead?": {
+      "main": [
+        [
+          {
+            "node": "Dead-lead message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find stuck leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dead-lead message": {
+      "main": [
+        [
+          {
+            "node": "Slack: dead leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: dead leads": {
+      "main": [
+        [
+          {
+            "node": "Find stuck leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find stuck leads": {
+      "main": [
+        [
+          {
+            "node": "Has stuck leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has stuck leads?": {
+      "main": [
+        [
+          {
+            "node": "Re-run Process lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-run Process lead": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "LeadErrorAlert001"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
