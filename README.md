@@ -175,7 +175,3 @@ docs/                        architecture, runbook
 - After a crash between the HubSpot upsert and `Save result`, the retry calls Claude again. That costs one extra model call; it never duplicates an email or an alert.
 - This compose file runs a single n8n process. For high volume, run n8n in queue mode with Redis workers. The claim and lease design already allows several workers to process leads in parallel.
 - Personal data (name, email, message) is stored in Postgres. Set a retention policy that fits your privacy rules; [docs/runbook.md](docs/runbook.md) has the SQL.
-
-## License
-
-MIT, see [LICENSE](LICENSE).

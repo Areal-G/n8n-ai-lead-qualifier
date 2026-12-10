@@ -14,7 +14,6 @@
     "eval": "node scripts/eval-leads.mjs",
     "up": "docker compose up -d --wait && docker compose exec -T n8n sh /scripts/setup.sh"
   },
-  "license": "MIT",
   "devDependencies": {
     "pg": "^8.16.0"
   }
