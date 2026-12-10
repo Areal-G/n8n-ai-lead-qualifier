@@ -1,0 +1,443 @@
+{
+  "id": "LeadIntake0000001",
+  "name": "Leads 1/4: intake (validate, dedupe, accept)",
+  "nodes": [
+    {
+      "id": "a8d99095-5f4f-4f9d-8dfd-b469b3d7bf4a",
+      "name": "1 · Check the request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -130
+      ],
+      "parameters": {
+        "content": "## 1 · Check the request\nHeader secret, field rules, honeypot",
+        "width": 620,
+        "height": 290,
+        "color": 5
+      }
+    },
+    {
+      "id": "96169724-92ea-428e-88f0-26277b99c43c",
+      "name": "2 · Store once, answer 202, hand over",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -390
+      ],
+      "parameters": {
+        "content": "## 2 · Store once, answer 202, hand over\nUnique key in Postgres; processing runs async",
+        "width": 820,
+        "height": 490,
+        "color": 4
+      }
+    },
+    {
+      "id": "9564b547-d004-4566-8a3a-803d356cec85",
+      "name": "Rejected: nothing stored",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        290
+      ],
+      "parameters": {
+        "content": "## Rejected: nothing stored\n422 lists the problems; bots get a normal 200",
+        "width": 420,
+        "height": 290,
+        "color": 3
+      }
+    },
+    {
+      "id": "a0eb3807-e4c3-4232-8d4b-08dfcc6e2e1d",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        260
+      ],
+      "parameters": {
+        "content": "## Intake: answer fast, then hand over\nValidates the form, stores the lead once (the same email + message is a duplicate), answers **202 Accepted** and starts *Process lead* without waiting. The form never waits on Claude, HubSpot or SMTP.",
+        "width": 560,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "947ebfa5-ffa8-42ea-8afc-1e0660180f33",
+      "name": "Lead form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "6a37bb3c-310a-4406-833e-9e4a6f2772ff",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-webhook-secret",
+          "name": "Lead form secret"
+        }
+      }
+    },
+    {
+      "id": "674f7abe-e68f-46b4-871a-28a1c70a619e",
+      "name": "Validate lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node \"Validate lead\" (run once for all items).\n// Cleans the form fields and decides where the lead goes next:\n//   route = \"valid\"   -> scored by AI, saved to HubSpot\n//   route = \"invalid\" -> answered with 422 and the list of problems\n//   route = \"bot\"     -> the hidden honeypot field was filled; answered with a normal 200 so bots learn nothing\nconst FREE_MAIL = new Set([\n  'gmail.com', 'googlemail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'live.com', 'icloud.com',\n  'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'yandex.com',\n]);\n\nconst clean = (v, max = 500) => String(v ?? '').replace(/\\s+/g, ' ').trim().slice(0, max);\n\nconst out = [];\nfor (const item of $input.all()) {\n  const b = item.json.body || {};\n  const errors = [];\n\n  const name = clean(b.name, 120);\n  const email = clean(b.email, 254).toLowerCase();\n  const company = clean(b.company, 160);\n  const message = String(b.message ?? '').trim().slice(0, 5000);\n  const phone = clean(b.phone, 40).replace(/[^\\d+]/g, '');\n  const budgetText = clean(b.budget, 40);\n  const budgetNumber = Number(budgetText.replace(/[^0-9.]/g, ''));\n  const budget = budgetText && Number.isFinite(budgetNumber) && budgetNumber > 0 ? budgetNumber : null;\n  const source = clean(b.source || item.json.query?.utm_source || 'website', 60);\n\n  if (!name) errors.push('name is required');\n  if (!/^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(email)) errors.push('email is not valid');\n  if (message.length < 10) errors.push('message must be at least 10 characters');\n  if (phone && phone.replace('+', '').length < 7) errors.push('phone number is too short');\n\n  const isBot = clean(b.website_url_confirm) !== '';\n  const domain = email.split('@')[1] || '';\n  const [firstname, ...rest] = name.split(' ');\n\n  out.push({\n    json: {\n      route: isBot ? 'bot' : errors.length ? 'invalid' : 'valid',\n      errors,\n      lead: {\n        name,\n        firstname,\n        lastname: rest.join(' '),\n        email,\n        emailDomain: domain,\n        freeEmail: FREE_MAIL.has(domain),\n        phone,\n        company,\n        budget,\n        message,\n        source,\n      },\n      receivedAt: new Date().toISOString(),\n    },\n  });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "b3172f95-e3d4-40df-8648-adddf3c72e54",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ef747426-e4e6-49e2-8a54-487c75e1c39b",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "valid",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "valid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3e389cc5-e9a2-4d75-829c-951cf58ddff1",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "invalid",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "aec604ce-1aed-40be-8f46-93b40b24dcf0",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "bot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "bot"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d3f9863f-5f81-4396-8b47-7eb053c64e43",
+      "name": "Save lead once",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        720,
+        -160
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO leads (idem_key, email, source, payload)\nVALUES (encode(sha256(convert_to(lower($1) || '|' || $2, 'UTF8')), 'hex'), lower($1), $3, $4::jsonb)\nON CONFLICT (idem_key) DO NOTHING\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.lead.email, $json.lead.message, $json.lead.source, JSON.stringify($json.lead)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "cred-postgres",
+          "name": "Leads database"
+        }
+      },
+      "alwaysOutputData": true,
+      "notes": "A unique key in Postgres makes this safe even when two identical requests arrive at the same moment."
+    },
+    {
+      "id": "087ba622-9ef9-447c-8876-c1950758ad36",
+      "name": "New lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7bb43699-82e6-4be5-86aa-5f310ac2f214",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d2c790d3-33a0-425c-8f31-45af03614ee7",
+      "name": "202 Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, id: Number($json.id) } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "f0417b19-6723-43fc-8b1f-37aacb5a9ee7",
+      "name": "Start processing",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        -260
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "LeadProcess000001",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "f0915836-1ef8-4829-84b5-062bc89b5ac3",
+      "name": "200 Duplicate",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, duplicate: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "f8baf468-9284-4d82-86a8-2ad1bbb52d35",
+      "name": "422 Invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, errors: $json.errors } }}",
+        "options": {
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "51f043d7-acb4-4ed9-8c55-66d8f5e9465c",
+      "name": "200 Bot (silent)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lead form": {
+      "main": [
+        [
+          {
+            "node": "Validate lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate lead": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Save lead once",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "422 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "200 Bot (silent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead once": {
+      "main": [
+        [
+          {
+            "node": "New lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New lead?": {
+      "main": [
+        [
+          {
+            "node": "202 Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "200 Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "202 Accepted": {
+      "main": [
+        [
+          {
+            "node": "Start processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "LeadErrorAlert001"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
