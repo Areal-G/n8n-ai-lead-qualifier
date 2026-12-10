@@ -1,0 +1,84 @@
+# n8n (on Postgres) + the leads database + a local inbox (Mailpit) + stand-ins for Claude, HubSpot and Slack.
+# With the default .env everything runs on your machine and nothing leaves it.
+# Put real keys and URLs in .env to run against the real services (see README).
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.5.6
+    ports:
+      - "127.0.0.1:5678:5678"
+    env_file: .env
+    environment:
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false" # the Config node reads settings from .env
+      N8N_SECURE_COOKIE: "false"            # local http only; remove behind https
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      DB_TYPE: postgresdb                   # n8n's own data in Postgres, as in production (not SQLite)
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-n8n}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-n8n-local-only}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"         # keep run history 14 days (lead data stays in the leads DB)
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+      - ./scripts:/scripts:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      mock-apis: { condition: service_started }
+      mailpit: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 5s
+      retries: 30
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-n8n}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-n8n-local-only}
+      POSTGRES_DB: n8n
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-n8n} -d leads"]
+      interval: 3s
+      retries: 30
+
+  # Catches every email the workflow sends. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # Fake Claude / HubSpot / Slack (mock/server.mjs). Calls log: http://localhost:4010/__calls
+  mock-apis:
+    image: node:22-alpine
+    command: ["node", "/mock/server.mjs"]
+    volumes:
+      - ./mock:/mock:ro
+    ports:
+      - "127.0.0.1:4010:4010"
+
+  # Test runner inside the compose network: docker compose --profile test run --rm tests
+  tests:
+    profiles: [test]
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      N8N_URL: http://n8n:5678
+      MOCK_URL: http://mock-apis:4010
+      MAILPIT_URL: http://mailpit:8025
+      LEADS_DB_URL: postgres://${POSTGRES_USER:-n8n}:${POSTGRES_PASSWORD:-n8n-local-only}@postgres:5432/leads
+      LEAD_WEBHOOK_SECRET: ${LEAD_WEBHOOK_SECRET:-change-me-to-a-long-random-string}
+    command: ["sh", "-c", "npm ci --no-audit --no-fund --silent && npm run test:e2e"]
+    depends_on:
+      n8n: { condition: service_healthy }
+
+volumes:
+  n8n_data:
+  pg_data:

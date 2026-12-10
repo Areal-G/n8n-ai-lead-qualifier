@@ -1,0 +1,21 @@
+{
+  "name": "n8n-ai-lead-qualifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "n8n workflow: AI scores every form lead, saves it to HubSpot, alerts Slack for hot leads and replies by email.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build-workflows.mjs",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs",
+    "eval": "node scripts/eval-leads.mjs",
+    "up": "docker compose up -d --wait && docker compose exec -T n8n sh /scripts/setup.sh"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "pg": "^8.16.0"
+  }
+}
