@@ -67,11 +67,20 @@ Measured on a laptop (Docker Desktop, n8n 3.5.6, Postgres 17) against the bundle
 | --- | --- |
 | Time to answer the form (`202`) | median **70 ms**, slowest 106 ms |
 | Form → scored, in HubSpot, alerted, emailed | median **0.15 s**, slowest 0.26 s (stand-in Claude) |
-| Unit tests (Code nodes) | **16** passing |
+| Unit tests (Code nodes) | **17** passing |
 | End-to-end tests (real n8n, real workflows) | **14** passing, including concurrency, outages and replays |
 
-With the real Claude API, add the model's response time to the second row. To measure tier accuracy and token use,
-run `npm run eval` against your own past leads; it prints one line per lead and a summary.
+**With the real Claude API** (`claude-haiku-5-5`, same 12 leads, two runs; details in
+[docs/eval-real-claude.md](docs/eval-real-claude.md)):
+
+| Metric | Result |
+| --- | --- |
+| Tier accuracy | **9/12**; the 3 misses are "interested, not yet buying" leads scored 38–42, just under `WARM_SCORE=45` |
+| Prompt injection inside the message | ignored, scored as spam |
+| Form → scored, in HubSpot, alerted, emailed | median **2.3 s** |
+| Cost | about **$0.0003 per lead** (960 input + 320 output tokens) |
+
+To measure on your own past leads, put them in `samples/leads.json` and follow `docker-compose.eval-real.yml`.
 
 ## Design decisions
 

@@ -78,6 +78,10 @@ const server = http.createServer(async (req, res) => {
     if (!req.headers['x-api-key']) return send(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'x-api-key header is required' } });
     const text = JSON.stringify(body.messages || '');
     if (text.includes('FORCE_AI_ERROR')) return send(res, 529, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } });
+    // Like the real API: current models reject sampling parameters.
+    for (const k of ['temperature', 'top_p', 'top_k']) {
+      if (k in body) return send(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: `\`${k}\` is deprecated for this model.` } });
+    }
     const tool = body.tools?.[0];
     if (!tool) return send(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: 'mock expects a forced tool' } });
     return send(res, 200, {

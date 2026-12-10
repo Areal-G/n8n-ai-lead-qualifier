@@ -29,7 +29,6 @@ for (const item of $input.all()) {
       aiRequest: {
         model: config.model,
         max_tokens: 600,
-        temperature: 0,
         system: SYSTEM,
         tools: [
           {
